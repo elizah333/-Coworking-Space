@@ -1,21 +1,23 @@
 const express = require('express');
 const mongoose = require('mongoose');
-
+const authRouter = require('./routes/auth');
 const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(express.json());
+app.use(authRouter);
 
 async function start() {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('Miljövariabeln JWT_SECRET saknas.');
+  }
   if (!process.env.MONGODB_URI) {
     throw new Error('Miljövariabeln MONGODB_URI saknas.');
   }
-
   await mongoose.connect(process.env.MONGODB_URI, {
     dbName: 'coworking',
   });
-
-  console.log('MongoDB är ansluten.');
+  console.log('MongoDB är ansluten');
 
   app.listen(port, () => {
     console.log(`Express kör på http://localhost:${port}`);
@@ -23,6 +25,6 @@ async function start() {
 }
 
 start().catch((error) => {
-  console.error('Kunde inte starta API:t:', error.message);
+  console.error('Kunde inte starta API', error.message);
   process.exitCode = 1;
 });
