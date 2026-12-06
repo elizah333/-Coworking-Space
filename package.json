@@ -1,0 +1,27 @@
+{
+  "name": "-coworking-space",
+  "version": "1.0.0",
+  "description": "Skol projekt för backend node.js med coworking-booking-api",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "node --watch --env-file=.env app.js",
+    "start": "node app.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/elizah333/-Coworking-Space.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/elizah333/-Coworking-Space/issues"
+  },
+  "homepage": "https://github.com/elizah333/-Coworking-Space#readme",
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongoose": "^9.13.2"
+  }
+}
