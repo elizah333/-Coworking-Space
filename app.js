@@ -1,11 +1,13 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const authRouter = require('./routes/auth');
+const roomsRouter = require('./routes/rooms');
 const app = express();
 const port = process.env.PORT || 3000;
 
 app.use(express.json());
 app.use(authRouter);
+app.use('/rooms', roomsRouter);
 
 async function start() {
   if (!process.env.JWT_SECRET) {
