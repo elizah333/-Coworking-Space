@@ -91,4 +91,15 @@ router.post('/', requireAuth, async (req, res, next) => {
   }
 });
 
+router.get('/', requireAuth, async (req, res, next) => {
+  try {
+    const filter = req.user.role === 'Admin' ? {} : { userId: req.user._id };
+
+    const bookings = await Booking.find(filter).sort({ startTime: 1 });
+    res.json(bookings);
+  } catch (error) {
+    next(error);
+  }
+});
+
 module.exports = router;
