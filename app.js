@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const authRouter = require('./routes/auth');
 const roomsRouter = require('./routes/rooms');
 const usersRouter = require('./routes/users');
+const bookingsRouter = require('./routes/bookings');
 const app = express();
 const port = process.env.PORT || 3000;
 
@@ -10,6 +11,7 @@ app.use(express.json());
 app.use(authRouter);
 app.use('/rooms', roomsRouter);
 app.use('/users', usersRouter);
+app.use('/bookings', bookingsRouter);
 
 async function start() {
   if (!process.env.JWT_SECRET) {

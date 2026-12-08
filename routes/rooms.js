@@ -81,22 +81,33 @@ router.delete('/:id', async (req, res, next) => {
   }
 
   try {
-    const hasBookings = await Booking.exists({ roomId: id });
+    const deleted = await mongoose.connection.transaction(async (session) => {
+      const room = await Room.findByIdAndDelete(id, { session });
 
-    if (hasBookings) {
-      return res
-        .status(409)
-        .json({ message: 'Rummet har bokningar och kan inte tas bort' });
-    }
+      if (!room) {
+        return false;
+      }
 
-    const room = await Room.findByIdAndDelete(id);
+      const hasBookings = await Booking.exists({ roomId: id }).session(session);
 
-    if (!room) {
-      return res.status(404).json({ message: 'Rummet finns inte' });
+      if (hasBookings) {
+        const error = new Error('Rummet har bokningar och kan inte tas bort');
+        error.status = 409;
+        throw error;
+      }
+
+      return true;
+    });
+
+    if (!deleted) {
+      return res.status(409).json({ message: 'Rummet finns inte' });
     }
 
     res.status(204).end();
   } catch (error) {
+    if (error.status === 409) {
+      return res.status(409).json({ message: error.message });
+    }
     next(error);
   }
 });
