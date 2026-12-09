@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const http = require('node:http');
 const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
+const { requestLogger, notFound, errorHandler } = require('./middleware/http');
 const User = require('./models/User');
 const authRouter = require('./routes/auth');
 const roomsRouter = require('./routes/rooms');
@@ -60,11 +61,14 @@ io.on('connection', (socket) => {
   socket.once('disconnect', () => clearTimeout(expiryTimer));
 });
 
+app.use(requestLogger);
 app.use(express.json());
 app.use(authRouter);
 app.use('/rooms', roomsRouter);
 app.use('/users', usersRouter);
 app.use('/bookings', bookingsRouter);
+app.use(notFound);
+app.use(errorHandler);
 
 async function start() {
   if (!process.env.JWT_SECRET) {
