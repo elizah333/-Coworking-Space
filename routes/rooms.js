@@ -1,9 +1,29 @@
+const { randomUUID } = require('node:crypto');
+const { Redis } = require('@upstash/redis');
 const express = require('express');
 const mongoose = require('mongoose');
 const Booking = require('../models/Booking');
-const Room = require('../models/room');
+const Room = require('../models/Room');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
 const router = express.Router();
+const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+const redis =
+  redisUrl && redisToken
+    ? new Redis({ url: redisUrl, token: redisToken })
+    : null;
+
+const roomsVersionKey = 'coworking:room:version';
+
+async function invalidateRoomsCache() {
+  if (!redis) return;
+
+  try {
+    await redis.set(roomsVersionKey, randomUUID());
+  } catch (error) {
+    console.warn('Kunde inte uppdatera rumscachen:', error.name);
+  }
+}
 
 router.use(requireAuth, requireAdmin);
 function isValidRoom({ name, capacity, type }) {
@@ -29,6 +49,7 @@ router.post('/', async (req, res, next) => {
 
   try {
     const room = await Room.create({ name: name.trim(), capacity, type });
+    await invalidateRoomsCache();
     res.status(201).json(room);
   } catch (error) {
     next(error);
@@ -36,8 +57,33 @@ router.post('/', async (req, res, next) => {
 });
 
 router.get('/', async (_req, res, next) => {
+  let cacheKey;
+
   try {
-    const rooms = await Room.find();
+    if (redis) {
+      try {
+        const version = (await redis.get(roomsVersionKey)) ?? 'initial';
+        cacheKey = `coworking:rooms_list:${version}`;
+        const cachedRooms = await redis.get(cacheKey);
+
+        if (cachedRooms !== null) {
+          res.set('X-Cache', 'HIT');
+          return res.json(cachedRooms);
+        }
+      } catch (error) {
+        cacheKey = undefined;
+        console.warn('Kunde inte läsa rumscachen:', error.name);
+      }
+    }
+    const rooms = await Room.find().lean();
+    if (cacheKey) {
+      try {
+        await redis.set(cacheKey, rooms, { ex: 60 });
+      } catch (error) {
+        console.warn('Kunde inte spara rumscachen:', error.name);
+      }
+    }
+    res.set('X-Cache', cacheKey ? 'MISS' : 'BYPASS');
     res.json(rooms);
   } catch (error) {
     next(error);
@@ -67,6 +113,7 @@ router.put('/:id', async (req, res, next) => {
       return res.status(404).json({ message: 'Rummet finns inte' });
     }
 
+    await invalidateRoomsCache();
     res.json(room);
   } catch (error) {
     next(error);
@@ -103,6 +150,7 @@ router.delete('/:id', async (req, res, next) => {
       return res.status(409).json({ message: 'Rummet finns inte' });
     }
 
+    await invalidateRoomsCache();
     res.status(204).end();
   } catch (error) {
     if (error.status === 409) {
